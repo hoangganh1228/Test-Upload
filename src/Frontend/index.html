@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Chunk Upload Demo</title>
+</head>
+<body>
+  <h2>Upload file lớn chia chunk (NestJS Backend)</h2>
+  <input type="file" id="fileInput" />
+  <button onclick="uploadFile()">Upload</button>
+
+  <script>
+    const CHUNK_SIZE = 5 * 1024 * 1024; // 5MB mỗi chunk
+
+    async function uploadFile() {
+      const fileInput = document.getElementById('fileInput');
+      const file = fileInput.files[0];
+      if (!file) return;
+
+      const totalChunks = Math.ceil(file.size / CHUNK_SIZE);
+      const fileId = Date.now().toString(); // ID tạm duy nhất
+
+      console.log('📂 File:', file.name);
+      console.log('🔢 Tổng số chunks:', totalChunks);
+
+      // Upload từng chunk
+      for (let i = 0; i < totalChunks; i++) {
+        const start = i * CHUNK_SIZE;
+        const end = Math.min(start + CHUNK_SIZE, file.size);
+        const chunk = file.slice(start, end);
+
+        const formData = new FormData();
+        formData.append('file', chunk);
+        formData.append('fileId', fileId);
+        formData.append('chunkIndex', i);
+
+        await fetch('http://localhost:3000/upload/chunk', {
+          method: 'POST',
+          body: formData,
+        });
+
+        console.log(`📤 Uploaded chunk ${i + 1}/${totalChunks}`);
+      }
+
+      // Gọi API merge sau khi upload xong
+      await fetch('http://localhost:3000/upload/merge', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          fileId,
+          totalChunks,
+          fileName: file.name,
+        }),
+      });
+
+      console.log('✅ Merge hoàn tất!');
+    }
+  </script>
+</body>
+</html>
